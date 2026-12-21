@@ -28,6 +28,33 @@ private struct MenuRow: View {
     }
 }
 
+private struct AlcancaCredit: View {
+    let ink: Color
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("An ")
+            Button {
+                if let url = URL(string: "https://alcanca.com") { NSWorkspace.shared.open(url) }
+            } label: {
+                Text("Alcanca")
+                    .foregroundStyle(hovering ? AnyShapeStyle(ink) : AnyShapeStyle(.secondary))
+                    .underline(hovering)
+            }
+            .buttonStyle(.plain)
+            .onHover { inside in
+                withAnimation(.easeOut(duration: 0.15)) { hovering = inside }
+                if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
+            .accessibilityLabel("Alcanca website")
+            Text(" Product")
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+    }
+}
+
 private enum ScaleHover: Hashable {
     case heat
     case health
@@ -536,10 +563,7 @@ struct ContentView: View {
     }
 
     private var credit: some View {
-        Text("AN ALCANCA PRODUCT")
-            .font(.system(size: 10, weight: .medium))
-            .tracking(1.2)
-            .foregroundStyle(.secondary)
+        AlcancaCredit(ink: ink)
     }
 
     private var settings: some View {
