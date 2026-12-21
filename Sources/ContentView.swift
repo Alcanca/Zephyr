@@ -536,14 +536,10 @@ struct ContentView: View {
     }
 
     private var credit: some View {
-        HStack(spacing: 0) {
-            Text("An ")
-            Text("Alcanca")
-                .fontWeight(.bold)
-            Text(" Product")
-        }
-        .font(.system(size: 11))
-        .foregroundStyle(.secondary)
+        Text("AN ALCANCA PRODUCT")
+            .font(.system(size: 10, weight: .medium))
+            .tracking(1.2)
+            .foregroundStyle(.secondary)
     }
 
     private var settings: some View {
@@ -561,6 +557,9 @@ struct ContentView: View {
                 Text("Settings")
                     .font(.system(size: 15, weight: .semibold))
                 Spacer(minLength: 0)
+                Text(versionLabel)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
                 settingSection("Monitoring") {
@@ -634,11 +633,6 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(versionLabel)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 4)
                     }
                 }
             }
