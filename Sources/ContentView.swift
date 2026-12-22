@@ -34,13 +34,14 @@ private struct AlcancaCredit: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text("An ")
+            Text("An ").tracking(-0.3)
             Button {
                 if let url = URL(string: "https://alcanca.com") { NSWorkspace.shared.open(url) }
             } label: {
                 Text("Alcanca")
                     .foregroundStyle(hovering ? AnyShapeStyle(ink) : AnyShapeStyle(.secondary))
                     .underline(hovering)
+                    .tracking(-0.3)
             }
             .buttonStyle(.plain)
             .onHover { inside in
@@ -48,7 +49,7 @@ private struct AlcancaCredit: View {
                 if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
             }
             .accessibilityLabel("Alcanca website")
-            Text(" Product")
+            Text(" Product").tracking(-0.3)
         }
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
