@@ -1,45 +1,21 @@
 import AppKit
 import SwiftUI
 
-struct TemperatureSettingsView: View {
+struct TemperatureSettingsView<StatusWords: View>: View {
     @ObservedObject var model: ZephyrModel
+    @ViewBuilder var statusWords: StatusWords
     @State private var showingSensors = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Advanced mode")
-                Spacer()
-                Toggle("Advanced mode", isOn: Binding(get: { model.advancedMode }, set: model.setAdvancedMode))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
+        SettingGroup(title: "Temperature") {
+            SettingRow(title: "Unit", first: true) {
+                SettingSegments(options: TemperatureUnit.allCases, selected: model.temperatureUnit,
+                                name: \.title, action: model.setTemperatureUnit) { Text($0.symbol) }
             }
-            .font(.system(size: 13))
-            HStack {
-                Text("Temperature unit").font(.system(size: 13))
-                Spacer()
-                Menu {
-                    ForEach(TemperatureUnit.allCases) { unit in
-                        Button { model.setTemperatureUnit(unit) } label: {
-                            if model.temperatureUnit == unit { Label(unit.title, systemImage: "checkmark") }
-                            else { Text(unit.title) }
-                        }
-                    }
-                } label: {
-                    Text(model.temperatureUnit.symbol).font(.system(size: 12))
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .accessibilityLabel("Temperature unit: \(model.temperatureUnit.title)")
-            }
+            statusWords
+            SettingToggle(title: "Advanced mode", isOn: model.advancedMode, action: model.setAdvancedMode)
             if model.advancedMode {
-                HStack(spacing: 8) {
-                    Text("Pinned temperature")
-                        .font(.system(size: 13))
-                        .lineLimit(1)
-                        .layoutPriority(1)
-                    Spacer(minLength: 0)
+                SettingRow(title: "Pinned") {
                     Menu {
                         selectionItem(.hottest)
                         Divider()

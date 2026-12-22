@@ -66,7 +66,8 @@ update validation and rollback.
 **Temperatures.** Zephyr enumerates the Mac's SMC temperature keys and also reads Apple's HID
 temperature sensors when they exist. Each group (CPU, GPU and so on) shows the mean of its sensors.
 Invalid, inactive and implausible readings are dropped; nothing is invented when a reading is
-missing. Advanced shows every sensor with its source key, session minimum and maximum.
+missing. M5 Pro and M5 Max, for example, have no known memory sensor, so they show no Memory row: their
+`Tm` keys are the performance cores and count as CPU. Advanced shows every sensor with its source key, session minimum and maximum.
 
 **Fans.** The app never writes to the SMC itself. It asks a root helper over a local socket.
 The helper accepts manual speeds only from a correctly signed Zephyr, checked by code signature

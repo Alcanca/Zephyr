@@ -18,7 +18,7 @@ enum VisualChecks {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         app.applicationIconImage = NSImage(contentsOfFile: "build/Zephyr.app/Contents/Resources/AppIcon.icns")
-        for scenario in ["standard", "fahrenheit-simple", "fahrenheit-advanced", "settings-fahrenheit", "fan-info", "sensors", "compact", "pin-cpu", "pin-unavailable", "settings", "settings-advanced", "settings-general", "sensor-picker", "fanless", "unavailable", "unsupported"] {
+        for scenario in ["standard", "fahrenheit-simple", "fahrenheit-advanced", "settings-fahrenheit", "fan-info", "sensors", "compact", "pin-cpu", "pin-unavailable", "settings", "settings-advanced", "settings-light", "sensor-picker", "fanless", "unavailable", "unsupported"] {
             let suite = "com.alcanca.zephyr.visual.\(UUID().uuidString)"
             let defaults = UserDefaults(suiteName: suite)!
             defer { defaults.removePersistentDomain(forName: suite) }
@@ -30,7 +30,7 @@ enum VisualChecks {
             if scenario.hasPrefix("settings") { model.showingSettings = true }
             model.chip = report.chip
             model.glass = false
-            model.panelAppearance = .dark
+            model.panelAppearance = scenario == "settings-light" ? .light : .dark
             model.sensors = report.sensors
             model.groups = ThermalMonitor.groups(from: Dictionary(uniqueKeysWithValues: report.sensors.map { ($0.key, $0.celsius) }))
             model.fans = report.fans
@@ -44,16 +44,16 @@ enum VisualChecks {
             if scenario == "sensor-picker" {
                 content = AnyView(SensorPickerView(model: model, onSelect: {}).background(Color(nsColor: .windowBackgroundColor)))
             } else {
-                content = AnyView(ContentView(model: model, showingSensors: scenario == "sensors" || scenario == "compact" || scenario == "fahrenheit-advanced", maximumHeight: scenario == "compact" ? 420 : nil, expandedSettings: scenario == "settings-general" ? ["General"] : ["Monitoring"]))
+                content = AnyView(ContentView(model: model, showingSensors: scenario == "sensors" || scenario == "compact" || scenario == "fahrenheit-advanced", maximumHeight: scenario == "compact" ? 420 : nil))
             }
-            let host = NSHostingView(rootView: content.environment(\.colorScheme, .dark))
+            let host = NSHostingView(rootView: content.environment(\.colorScheme, scenario == "settings-light" ? .light : .dark))
             host.setFrameSize(NSSize(width: 300, height: 1))
             host.layoutSubtreeIfNeeded()
             let size = host.fittingSize
             if scenario == "compact" { precondition(size.height <= 420, "Panel exceeds available viewport") }
             let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: 100, y: 100), size: size), styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
-            window.appearance = NSAppearance(named: .darkAqua)
+            window.appearance = NSAppearance(named: scenario == "settings-light" ? .aqua : .darkAqua)
             window.contentView = host
             window.orderFront(nil)
             host.layoutSubtreeIfNeeded()

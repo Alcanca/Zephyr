@@ -28,6 +28,108 @@ private struct MenuRow: View {
     }
 }
 
+/// A titled group of settings. Every row shares one height, inset and separator.
+struct SettingGroup<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) { content }
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                )
+        }
+    }
+}
+
+/// Name on the left, control on the right.
+struct SettingRow<Control: View>: View {
+    let title: String
+    var first = false
+    @ViewBuilder var control: Control
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 13))
+                .lineLimit(1)
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            control
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 36)
+        .overlay(alignment: .top) {
+            if !first {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.08))
+                    .frame(height: 1)
+                    .padding(.leading, 10)
+            }
+        }
+    }
+}
+
+struct SettingToggle: View {
+    let title: String
+    var first = false
+    let isOn: Bool
+    let action: (Bool) -> Void
+
+    var body: some View {
+        SettingRow(title: title, first: first) {
+            Toggle(title, isOn: Binding(get: { isOn }, set: action))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
+    }
+}
+
+/// One choice out of a few. A fixed width keeps every control in one column.
+struct SettingSegments<Option: Hashable, Label: View>: View {
+    let options: [Option]
+    let selected: Option
+    let name: (Option) -> String
+    let action: (Option) -> Void
+    @ViewBuilder var label: (Option) -> Label
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.self) { option in
+                Button { action(option) } label: {
+                    label(option)
+                        .font(.system(size: 12, weight: .medium))
+                        .opacity(option == selected ? 1 : 0.55)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 20)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(Color.primary.opacity(option == selected ? 0.16 : 0))
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(name(option))
+                .accessibilityAddTraits(option == selected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .frame(width: 132)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+        )
+    }
+}
+
 private struct AlcancaCredit: View {
     let ink: Color
     @State private var hovering = false
@@ -167,16 +269,13 @@ private struct FadingHScroll<Content: View>: View {
 
 struct ContentView: View {
     @ObservedObject var model: ZephyrModel
-    @State private var expandedSections: Set<String> = ["Monitoring"]
     @State private var showingSensors = false
     @State private var hoveredFan: Int?
     private var maximumHeight: CGFloat?
 
-    init(model: ZephyrModel, showingSensors: Bool = false, maximumHeight: CGFloat? = nil,
-         expandedSettings: Set<String> = ["Monitoring"]) {
+    init(model: ZephyrModel, showingSensors: Bool = false, maximumHeight: CGFloat? = nil) {
         self.model = model
         _showingSensors = State(initialValue: showingSensors)
-        _expandedSections = State(initialValue: expandedSettings)
         self.maximumHeight = maximumHeight
     }
 
@@ -527,12 +626,10 @@ struct ContentView: View {
             }
             menuItem("Appearance") {
                 model.showAppMenu = false
-                expandedSections = ["Appearance"]
                 model.showingSettings = true
             }
             menuItem("Settings") {
                 model.showAppMenu = false
-                expandedSections = ["Monitoring"]
                 model.showingSettings = true
             }
             menuItem("Quit") {
@@ -586,82 +683,74 @@ struct ContentView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
-            VStack(spacing: 0) {
-                settingSection("Monitoring") {
-                    TemperatureSettingsView(model: model)
-                }
-                divider.padding(.vertical, 12)
-                settingSection("Appearance") {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 8) {
-                            appearanceChoice("Light", selected: model.panelAppearance == .light) {
-                                model.setPanelAppearance(.light)
-                            }
-                            appearanceChoice("Dark", selected: model.panelAppearance == .dark) {
-                                model.setPanelAppearance(.dark)
-                            }
-                        }
-                        HStack(spacing: 8) {
-                            appearanceChoice("Solid", selected: !model.glass) {
-                                model.setGlass(false)
-                            }
-                            appearanceChoice("Glass", selected: model.glass) {
-                                model.setGlass(true)
-                            }
-                        }
-                        HStack(spacing: 8) {
-                            FadingHScroll(scrollTo: selectedScale) {
-                                HStack(spacing: 8) {
-                                    scaleChip("Heat", selected: model.temperatureWords == .heat, hover: .heat) {
-                                        model.setTemperatureWords(.heat)
-                                        presentScale(.heat)
-                                    }
-                                    scaleChip("Health", selected: model.temperatureWords == .health, hover: .health) {
-                                        model.setTemperatureWords(.health)
-                                        presentScale(.health)
-                                    }
-                                    ForEach(model.customModes) { mode in
-                                        scaleChip(
-                                            mode.displayName,
-                                            selected: model.temperatureWords == .custom && model.activeCustomMode == mode.id,
-                                            hover: .custom(mode.id)
-                                        ) {
-                                            model.selectCustomMode(mode.id)
-                                            presentScale(.custom(mode.id))
-                                        }
-                                    }
-                                }
-                            }
-                            .frame(minWidth: 0, maxWidth: .infinity)
-                            .frame(height: 36)
-                            addModeChip
-                        }
+            VStack(alignment: .leading, spacing: 16) {
+                TemperatureSettingsView(model: model) { statusWords }
+                SettingGroup(title: "Appearance") {
+                    SettingRow(title: "Theme", first: true) {
+                        SettingSegments(options: PanelAppearance.allCases, selected: model.panelAppearance,
+                                        name: \.title, action: model.setPanelAppearance) { Text($0.title) }
+                    }
+                    SettingRow(title: "Background") {
+                        SettingSegments(options: [false, true], selected: model.glass,
+                                        name: { $0 ? "Glass" : "Solid" }, action: model.setGlass) { Text($0 ? "Glass" : "Solid") }
                     }
                 }
-                divider.padding(.vertical, 12)
-                settingSection("Menu Bar") {
-                    VStack(alignment: .leading, spacing: 12) {
-                        iconChoices
-                        settingToggle("Temperature", isOn: model.showTemperature, action: model.setShowTemperature)
-                        settingToggle("Status", isOn: model.showStatus, action: model.setShowStatus)
-                        settingToggle("Manual / automatic", isOn: model.showMode, action: model.setShowMode)
+                SettingGroup(title: "Menu bar") {
+                    SettingRow(title: "Icon", first: true) {
+                        SettingSegments(options: MenuBarIcon.allCases, selected: model.menuBarIcon,
+                                        name: { "Menu bar icon \($0.title)" }, action: model.setMenuBarIcon) { icon in
+                            iconPreview(icon).frame(width: 15, height: 15).help(icon.title)
+                        }
+                    }
+                    SettingToggle(title: "Temperature", isOn: model.showTemperature, action: model.setShowTemperature)
+                    SettingToggle(title: "Status", isOn: model.showStatus, action: model.setShowStatus)
+                    SettingToggle(title: "Fan mode", isOn: model.showMode, action: model.setShowMode)
+                }
+                SettingGroup(title: "General") {
+                    SettingToggle(title: "Open at login", first: true, isOn: model.openAtLogin, action: model.setOpenAtLogin)
+                    if let note = model.settingsNote {
+                        Text(note)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 10)
+                            .padding(.bottom, 10)
+                    }
+                }
+            }
+            .padding(.top, 16)
+        }
+    }
 
+    /// The words shown under the temperature. Choosing one opens its scale.
+    private var statusWords: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SettingRow(title: "Status words") { addModeChip }
+            FadingHScroll(scrollTo: selectedScale) {
+                HStack(spacing: 6) {
+                    scaleChip("Heat", selected: model.temperatureWords == .heat, hover: .heat) {
+                        model.setTemperatureWords(.heat)
+                        presentScale(.heat)
                     }
-                }
-                divider.padding(.vertical, 12)
-                settingSection("General") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        settingToggle("Open at login", isOn: model.openAtLogin, action: model.setOpenAtLogin)
-                        if let note = model.settingsNote {
-                            Text(note)
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                    scaleChip("Health", selected: model.temperatureWords == .health, hover: .health) {
+                        model.setTemperatureWords(.health)
+                        presentScale(.health)
+                    }
+                    ForEach(model.customModes) { mode in
+                        scaleChip(
+                            mode.displayName,
+                            selected: model.temperatureWords == .custom && model.activeCustomMode == mode.id,
+                            hover: .custom(mode.id)
+                        ) {
+                            model.selectCustomMode(mode.id)
+                            presentScale(.custom(mode.id))
                         }
                     }
                 }
             }
-            .padding(.top, 18)
+            .frame(height: 24)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
         }
     }
 
@@ -677,65 +766,6 @@ struct ContentView: View {
         return "Zephyr \(version)"
     }
 
-    private func settingSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        let open = expandedSections.contains(title)
-        return VStack(alignment: .leading, spacing: 0) {
-            Button {
-                if open {
-                    expandedSections.remove(title)
-                } else {
-                    expandedSections.insert(title)
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Text(title)
-                        .font(.system(size: 13, weight: .medium))
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(open ? 90 : 0))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(open ? "\(title), expanded" : "\(title), collapsed")
-            if open {
-                content()
-                    .padding(.top, 10)
-            }
-        }
-    }
-
-    private var iconChoices: some View {
-        let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
-        return LazyVGrid(columns: columns, spacing: 8) {
-            ForEach(MenuBarIcon.allCases) { icon in
-                let selected = model.menuBarIcon == icon
-                Button {
-                    model.setMenuBarIcon(icon)
-                } label: {
-                    VStack(spacing: 7) {
-                        iconPreview(icon)
-                            .frame(width: 22, height: 22)
-                        Text(icon.title)
-                            .font(.system(size: 11, weight: selected ? .semibold : .regular))
-                            .foregroundStyle(selected ? ink : Color.secondary)
-                            .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.primary.opacity(selected ? 0.14 : 0.06))
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Menu bar icon \(icon.title)")
-            }
-        }
-    }
-
     @ViewBuilder
     private func iconPreview(_ icon: MenuBarIcon) -> some View {
         if let image = MenuBarArtwork.image(for: icon, side: 36) {
@@ -747,7 +777,7 @@ struct ContentView: View {
         } else {
             RoundedRectangle(cornerRadius: 1)
                 .fill(ink.opacity(0.9))
-                .frame(width: 14, height: 1.6)
+                .frame(width: 11, height: 1.6)
         }
     }
 
@@ -760,11 +790,9 @@ struct ContentView: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 11, weight: .semibold))
-                .frame(width: 16, height: 16)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8)
+                .frame(width: 24, height: 24)
                 .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(Color.primary.opacity(0.06))
                 )
         }
@@ -775,23 +803,21 @@ struct ContentView: View {
     private func scaleChip(_ title: String, selected: Bool, hover: ScaleHover, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                .font(.system(size: 12, weight: .medium))
                 .lineLimit(1)
+                .opacity(selected ? 1 : 0.55)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 8)
+                .frame(height: 24)
                 .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(selected ? 0.14 : 0.06))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(selected ? 0.4 : 0), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.primary.opacity(selected ? 0.16 : 0.06))
                 )
         }
         .buttonStyle(.plain)
         .id(hover)
         .accessibilityLabel(title)
         .accessibilityHint(scaleSummary(hover))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func scaleSummary(_ hover: ScaleHover) -> String {
@@ -807,32 +833,6 @@ struct ContentView: View {
         case .custom(let id):
             return model.customModes.first { $0.id == id }?.details(unit: model.temperatureUnit) ?? []
         }
-    }
-
-    private func appearanceChoice(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: selected ? .semibold : .medium))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(selected ? 0.14 : 0.06))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(selected ? 0.4 : 0), lineWidth: 1)
-                )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-    }
-
-    private func settingToggle(_ title: String, isOn: Bool, action: @escaping (Bool) -> Void) -> some View {
-        Toggle(title, isOn: Binding(get: { isOn }, set: action))
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .font(.system(size: 13))
     }
 
     private var divider: some View {
